@@ -186,7 +186,7 @@ class HybridRecommender:
         return mask
 
     def recommend(self, context: dict[str, Any], message: str = "", top_k: int = 5,
-                  exclude: list[str] | None = None) -> dict[str, Any]:
+                  exclude: list[str] | None = None, only: str | None = None) -> dict[str, Any]:
         """Devuelve el Top-K de destinos que cumplen RN-01 con puntaje y justificación.
 
         Args:
@@ -194,6 +194,7 @@ class HybridRecommender:
             message: mensaje actual del usuario (enriquece el perfil TF-IDF).
             top_k: número máximo de recomendaciones.
             exclude: nombres de destinos a omitir.
+            only: si se indica, puntúa únicamente ese destino (búsqueda específica).
 
         Returns:
             dict con ``items`` (lista de recomendaciones), ``geo_fallback`` (si se
@@ -208,10 +209,13 @@ class HybridRecommender:
         within_budget = costs <= budget  # RN-01: filtro estricto
         if exclude:
             within_budget &= ~self.destinos["nombre"].isin(exclude).to_numpy()
-        geo_mask = self._candidate_mask(context)
+        if only:
+            geo_mask = (self.destinos["nombre"] == only).to_numpy()
+        else:
+            geo_mask = self._candidate_mask(context)
         geo_fallback = False
         mask = within_budget & geo_mask
-        if not mask.any() and geo_mask.any() and within_budget.any():
+        if not mask.any() and geo_mask.any() and within_budget.any() and not only:
             mask, geo_fallback = within_budget, True
 
         if not mask.any():
@@ -219,7 +223,7 @@ class HybridRecommender:
             return {"items": [], "geo_fallback": False, "min_budget_needed": int(costs[pool].min())}
 
         # La similitud se normaliza contra la mejor opción elegible (escala 0-1 comparable).
-        best_content = content[mask].max()
+        best_content = content[within_budget if only else mask].max()
         content_norm = content / best_content if best_content > 0 else content
         ratio = costs / budget
         budget_fit = np.clip(1.0 - np.abs(ratio - 0.8) / 0.8, 0.0, 1.0)

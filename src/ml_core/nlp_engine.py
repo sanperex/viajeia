@@ -511,7 +511,12 @@ class NLPEngine:
         for key in ("presupuesto_cop", "dias", "noches", "clima_preferido", "acompanantes"):
             if new[key] is not None:
                 merged[key] = new[key]
-        merged["estilos"] = list(dict.fromkeys((merged.get("estilos") or []) + new["estilos"]))
+        previous_styles = merged.get("estilos") or []
+        # Estilos opuestos: el más reciente reemplaza al anterior (playa <-> frío).
+        for a, b in (("playa", "frío"), ("frío", "playa")):
+            if a in new["estilos"]:
+                previous_styles = [s for s in previous_styles if s != b]
+        merged["estilos"] = list(dict.fromkeys(previous_styles + new["estilos"]))
         return merged
 
     @staticmethod
