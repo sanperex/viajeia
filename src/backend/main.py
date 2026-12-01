@@ -58,7 +58,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ViajaIA API", version="1.0.0", lifespan=lifespan,
               description="Asistente inteligente de turismo multimodal 100% Colombia (COP).")
+# 5173 es el puerto oficial de Vite; el regex acepta otros puertos locales si 5173 está ocupado.
 app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=False,
+                   allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
                    allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 

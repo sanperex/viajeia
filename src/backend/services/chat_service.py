@@ -168,7 +168,7 @@ class ChatService:
                 {"label": "Te sobra", "value_cop": budget - item["costo_total_cop"]},
             ],
             "tags": item["estilo_tags"], "clima": item["clima"], "justification": item["justificacion"],
-            "metrics": {"similitud": round(item["similitud_coseno"] * 100, 1),
+            "metrics": {"similitud": round(min(item["similitud_relativa"], 1.0) * 100, 1),
                         "afinidad_cluster": round(item["afinidad_cluster"] * 100, 1)},
             "actividades": item["actividades"][:4], "mejor_temporada": item["mejor_temporada"],
             "cluster": item["cluster"],

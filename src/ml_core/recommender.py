@@ -242,7 +242,8 @@ class HybridRecommender:
                 "mejor_temporada": row["mejor_temporada"], "descripcion": row["descripcion"],
                 "costo_diario_cop": int(row["costo_diario_cop"]), "dias": days, "costo_total_cop": total,
                 "sobrante_cop": budget - total, "ml_score": round(float(hybrid[idx]) * 100, 1),
-                "similitud_coseno": round(float(content[idx]), 4), "afinidad_cluster": round(float(affinity[idx]), 4),
+                "similitud_coseno": round(float(content[idx]), 4),
+                "similitud_relativa": round(float(content_norm[idx]), 4), "afinidad_cluster": round(float(affinity[idx]), 4),
                 "cluster": self.cluster_names[int(self.labels[idx])],
                 "justificacion": self._justify(row, context, content[idx], affinity[idx], total, budget, days),
             })

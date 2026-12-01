@@ -1,111 +1,180 @@
-import { useState, useRef } from "react";
-import { Mic, MicOff, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
+import { Mic, Square, Volume2, VolumeX } from "lucide-react";
 
-export default function VoiceControls({
-  onTranscriptResult,
-  handsFreeEnabled,
-  onToggleHandsFree,
-  disabled,
-}) {
+const SpeechRecognitionApi =
+  typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
+const BAR_COUNT = 24;
+
+const VOICE_ERRORS = {
+  "not-allowed": "Permiso de micrófono denegado. Actívalo en el navegador o escribe tu consulta.",
+  "service-not-allowed": "El navegador bloqueó el reconocimiento de voz. Escribe tu consulta.",
+  "no-speech": "No escuché nada. Intenta hablar más cerca del micrófono.",
+  "audio-capture": "No encontré un micrófono disponible.",
+  network: "El reconocimiento de voz necesita conexión a internet.",
+};
+
+/** Lee un texto en voz alta en español de Colombia (Text-to-Speech). */
+export function speakText(text, { onEnd } = {}) {
+  if (!("speechSynthesis" in window) || !text) {
+    onEnd?.();
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text.replace(/\$/g, "").replace(/COP/g, "pesos"));
+  const voices = window.speechSynthesis.getVoices();
+  utterance.voice =
+    voices.find((voice) => voice.lang === "es-CO") ||
+    voices.find((voice) => voice.lang?.startsWith("es-US") || voice.lang?.startsWith("es-MX")) ||
+    voices.find((voice) => voice.lang?.startsWith("es")) ||
+    null;
+  utterance.lang = "es-CO";
+  utterance.rate = 1.02;
+  utterance.onend = () => onEnd?.();
+  utterance.onerror = () => onEnd?.();
+  window.speechSynthesis.speak(utterance);
+}
+
+export function stopSpeaking() {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+/**
+ * Controles de voz: dictado (Web Speech API es-CO) con onda de audio en tiempo real
+ * (Web Audio API, sin grabar ni guardar audio) y botón de modo manos libres (TTS).
+ */
+const VoiceControls = forwardRef(function VoiceControls(
+  { onTranscript, onFinalTranscript, onError, handsFree, onToggleHandsFree, disabled },
+  ref
+) {
   const [isListening, setIsListening] = useState(false);
-  const [voiceError, setVoiceError] = useState("");
+  const [levels, setLevels] = useState(() => Array(BAR_COUNT).fill(0.08));
   const recognitionRef = useRef(null);
+  const audioRef = useRef({ stream: null, context: null, frame: null });
+  const finalTextRef = useRef("");
 
-  const toggleListening = () => {
-    setVoiceError("");
+  const stopVisualizer = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio.frame) cancelAnimationFrame(audio.frame);
+    audio.stream?.getTracks().forEach((track) => track.stop());
+    audio.context?.close().catch(() => {});
+    audioRef.current = { stream: null, context: null, frame: null };
+    setLevels(Array(BAR_COUNT).fill(0.08));
+  }, []);
 
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setIsListening(false);
+  const startVisualizer = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const context = new (window.AudioContext || window.webkitAudioContext)();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 128;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        analyser.getByteFrequencyData(data);
+        const step = Math.floor(data.length / BAR_COUNT) || 1;
+        setLevels(Array.from({ length: BAR_COUNT }, (_, i) => Math.max(0.08, data[i * step] / 255)));
+        audioRef.current.frame = requestAnimationFrame(tick);
+      };
+      audioRef.current = { stream, context, frame: requestAnimationFrame(tick) };
+    } catch {
+      // Sin visualizador (permiso o hardware): el dictado sigue funcionando si es posible.
+    }
+  }, []);
+
+  const stopListening = useCallback(() => {
+    recognitionRef.current?.stop();
+  }, []);
+
+  const startListening = useCallback(() => {
+    if (!SpeechRecognitionApi) {
+      onError?.("Tu navegador no soporta dictado por voz. Prueba con Chrome o Edge, o escribe tu consulta.");
       return;
     }
-
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      setVoiceError("Tu navegador no soporta dictado por voz. Usa Chrome o Edge.");
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
+    if (recognitionRef.current || disabled) return;
+    const recognition = new SpeechRecognitionApi();
     recognition.lang = "es-CO";
-    recognition.interimResults = false;
+    recognition.interimResults = true;
+    recognition.continuous = false;
     recognition.maxAlternatives = 1;
+    finalTextRef.current = "";
 
     recognition.onstart = () => {
       setIsListening(true);
+      stopSpeaking();
+      startVisualizer();
     };
-
     recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      onTranscriptResult(transcript);
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalTextRef.current += transcript;
+        else interim += transcript;
+      }
+      onTranscript?.((finalTextRef.current + " " + interim).trim());
     };
-
-    recognition.onerror = () => {
-      setVoiceError("No se pudo capturar audio. Revisa permisos o escribe tu mensaje.");
-      setIsListening(false);
+    recognition.onerror = (event) => {
+      if (event.error !== "aborted") onError?.(VOICE_ERRORS[event.error] || "No pude entender el audio. Intenta de nuevo.");
     };
-
     recognition.onend = () => {
       setIsListening(false);
+      stopVisualizer();
+      recognitionRef.current = null;
+      const text = finalTextRef.current.trim();
+      if (text) onFinalTranscript?.(text);
     };
-
     recognitionRef.current = recognition;
-    recognition.start();
-  };
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+    }
+  }, [disabled, onError, onFinalTranscript, onTranscript, startVisualizer, stopVisualizer]);
+
+  useImperativeHandle(ref, () => ({ startListening, stopListening }), [startListening, stopListening]);
+
+  useEffect(() => () => {
+    recognitionRef.current?.abort();
+    stopVisualizer();
+  }, [stopVisualizer]);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       {isListening && (
-        <div
-          className="flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl"
-          title="Escuchando..."
-        >
-          <span className="w-1 h-4 bg-rose-500 rounded-full animate-wave-1" />
-          <span className="w-1 h-4 bg-rose-500 rounded-full animate-wave-2" />
-          <span className="w-1 h-4 bg-rose-500 rounded-full animate-wave-3" />
-          <span className="w-1 h-4 bg-rose-500 rounded-full animate-wave-4" />
-          <span className="text-xs font-medium text-rose-600 ml-1">Hablando...</span>
+        <div className="hidden h-9 items-center gap-[3px] rounded-full bg-selva-50 px-3 sm:flex dark:bg-selva-950/70" aria-hidden="true">
+          {levels.map((level, i) => (
+            <span
+              key={i}
+              className="w-[3px] rounded-full bg-gradient-to-t from-selva-600 to-caribe-400 transition-[height] duration-75"
+              style={{ height: `${Math.round(6 + level * 24)}px` }}
+            />
+          ))}
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={toggleListening}
-        disabled={disabled}
-        aria-label={isListening ? "Detener grabación de voz" : "Hablar por micrófono"}
-        className={`p-2.5 rounded-xl transition-colors ${
-          isListening
-            ? "bg-rose-600 text-white hover:bg-rose-700"
-            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-        } disabled:opacity-50`}
-        title="Entrada por voz"
-      >
-        {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-      </button>
-
       <button
         type="button"
         onClick={onToggleHandsFree}
-        aria-label="Alternar lectura en voz alta"
-        className={`p-2.5 rounded-xl transition-colors ${
-          handsFreeEnabled
-            ? "bg-sky-600 text-white hover:bg-sky-700"
-            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-        }`}
-        title={handsFreeEnabled ? "Modo manos libres activado" : "Activar lectura por voz"}
+        className={`icon-btn ${handsFree ? "bg-arena-100 text-arena-800 dark:bg-arena-900/40 dark:text-arena-200" : ""}`}
+        aria-pressed={handsFree}
+        aria-label={handsFree ? "Desactivar modo manos libres" : "Activar modo manos libres (respuestas por voz)"}
+        title={handsFree ? "Manos libres activo" : "Modo manos libres"}
       >
-        {handsFreeEnabled ? (
-          <Volume2 className="w-5 h-5" />
-        ) : (
-          <VolumeX className="w-5 h-5" />
-        )}
+        {handsFree ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
       </button>
-
-      {voiceError && (
-        <span className="text-xs text-rose-600 hidden sm:inline">{voiceError}</span>
-      )}
+      <button
+        type="button"
+        onClick={isListening ? stopListening : startListening}
+        disabled={disabled}
+        className={`relative inline-flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-lg transition disabled:opacity-50 ${
+          isListening ? "bg-rose-500 hover:bg-rose-600" : "bg-gradient-to-br from-caribe-600 to-selva-700 hover:brightness-110"
+        }`}
+        aria-label={isListening ? "Detener dictado" : "Dictar por voz"}
+        title={isListening ? "Detener" : "Hablar (es-CO)"}
+      >
+        {isListening && <span className="absolute inset-0 rounded-2xl bg-rose-400 animate-pulse-ring" />}
+        {isListening ? <Square className="relative h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
+      </button>
     </div>
   );
-}
+});
+
+export default VoiceControls;
