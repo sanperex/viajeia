@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes soundWave {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-wave-1 {
+  animation: soundWave 0.7s ease-in-out infinite;
+}
+.animate-wave-2 {
+  animation: soundWave 0.7s ease-in-out 0.15s infinite;
+}
+.animate-wave-3 {
+  animation: soundWave 0.7s ease-in-out 0.3s infinite;
+}
+.animate-wave-4 {
+  animation: soundWave 0.7s ease-in-out 0.45s infinite;
+}
