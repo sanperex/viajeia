@@ -41,6 +41,10 @@ Los datasets y modelos ya vienen generados. Para reconstruirlos:
 
 ## Levantar la aplicación
 
+**Atajo en Windows:** doble clic en `iniciar.bat`. Instala lo que falte, abre el backend y el frontend en dos ventanas y abre el navegador.
+
+Manual:
+
 Abre **dos terminales** en la raíz del repositorio.
 
 **Terminal 1 — Backend (FastAPI en el puerto 8000):**
