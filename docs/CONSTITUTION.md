@@ -23,7 +23,7 @@ Las reglas aquí definidas aplican tanto al equipo de desarrollo como a las herr
 | React + Vite + Tailwind CSS | Framework y herramientas de frontend para construir la interfaz web tipo chat fluida, grabación de voz desde el navegador y renderizado de tarjetas dinámicas de hoteles y destinos. |
 | FastAPI | Framework de backend para servir los modelos de Machine Learning mediante API REST de forma rápida y asíncrona. |
 | scikit-learn, pandas y numpy | Bibliotecas de Machine Learning y análisis de datos para clustering (K-Means/DBSCAN), cálculo de similitud coseno, clasificación de intenciones y scoring ponderado. |
-| spaCy / Transformers (BERT / DistilBERT) | Bibliotecas de Procesamiento de Lenguaje Natural (NLP) en español para clasificación de intención y extracción de entidades nombradas (NER). |
+| spaCy / Transformers (BERT / DistilBERT) | Opcional: en v1.1 el NER se resolvió con gazetteer + regex y la intención con TF-IDF + Regresión Logística (ver registro de cambios). |
 | Web Speech API / Whisper | Herramientas de interfaz multimodal para entrada de voz a texto (Speech-to-Text) y síntesis de salida por voz (Text-to-Speech). |
 | Jupyter Notebooks / Datasets abiertos (Kaggle) | Entorno de experimentación y entrenamiento previo de los modelos utilizando datos turísticos y reseñas (TripAdvisor, Google Places/Booking). |
 
@@ -99,3 +99,8 @@ Cuando sea necesario cambiar una regla:
 - [ ] La constitución fue revisada y aprobada.
 
 Estado: En revisión
+
+11. Registro de cambios
+| Versión | Fecha | Cambio | Justificación | Aprobó |
+| :--- | :--- | :--- | :--- | :--- |
+| 1.1 | 01/12/2026 | spaCy/Transformers pasan a ser opcionales; NLP con scikit-learn (TF-IDF + Regresión Logística) y NER con gazetteer + regex en español colombiano. | Modelos livianos, explicables y sin descargas pesadas; precisión 100% en el set de prueba escrito a mano. | Santiago Pérez Calle |

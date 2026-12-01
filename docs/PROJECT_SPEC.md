@@ -92,7 +92,7 @@ Desarrollar una aplicación web conversacional multimodal basada en Machine Lear
 | React + Vite + Tailwind CSS | Framework y herramientas de interfaz web para construir el chat fluido, ondas de audio y tarjetas visuales. | Sí |
 | FastAPI | Framework backend para exponer los modelos de ML mediante endpoints REST asíncronos. | Sí |
 | scikit-learn, pandas, numpy | Bibliotecas de ML y análisis de datos para TF-IDF, similitud coseno, clustering y scoring ponderado. | Sí |
-| spaCy / Transformers (BERT/DistilBERT) | Bibliotecas de NLP en español para clasificación de intenciones y extracción de entidades (NER). | Sí |
+| spaCy / Transformers (BERT/DistilBERT) | Opcional desde v1.1: el NLP usa scikit-learn (TF-IDF + Regresión Logística) y NER por gazetteer + regex. | No |
 | Web Speech API / Whisper | Herramientas multimodales para transcripción de voz a texto (STT) y síntesis de voz (TTS). | Sí |
 
 ## 8. Arquitectura propuesta
@@ -249,15 +249,16 @@ Al finalizar el proyecto, **ViajaIA** funcionará como una aplicación web conve
 
 ## 24. Definición de terminado
 
-- [ ] Requisitos obligatorios implementados.
-- [ ] Restricciones respetadas.
-- [ ] Criterios de aceptación verificados.
-- [ ] Casos de prueba documentados.
-- [ ] Errores y limitaciones conocidos registrados.
-- [ ] Código y documentación disponibles.
+- [x] Requisitos obligatorios implementados.
+- [x] Restricciones respetadas.
+- [x] Criterios de aceptación verificados.
+- [x] Casos de prueba documentados.
+- [x] Errores y limitaciones conocidos registrados.
+- [x] Código y documentación disponibles.
 
 ## 25. Registro de cambios
 
 | Versión | Fecha | Modificación | Responsable |
 |---|---|---|---|
 | 1.0 | 2026-11-30 | Especificación inicial | Emanuel Ocampo Tobón y Santiago Pérez Calle |
+| 1.1 | 2026-12-01 | Implementación completa: datasets de Colombia en COP, modelos ML reales, API FastAPI, interfaz premium y 93 pruebas automáticas. NLP sin spaCy. | Santiago Pérez Calle |

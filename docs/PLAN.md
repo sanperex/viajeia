@@ -30,7 +30,7 @@ Desarrollar una aplicación web cliente-servidor con interfaz conversacional mul
 | React + Vite + Tailwind CSS | Framework y estilos para construir la interfaz conversacional, ondas de audio y tarjetas dinámicas. | React 18+ / Vite 5+ |
 | FastAPI + Uvicorn | Framework backend para exponer los modelos de ML mediante API REST asíncrona. | Última estable |
 | scikit-learn, pandas, numpy | Bibliotecas de ciencia de datos y ML para TF-IDF, similitud coseno, clustering y scoring ponderado. | Última estable |
-| spaCy / Transformers (BERT/DistilBERT) | Bibliotecas de NLP en español para clasificación de intenciones y extracción de entidades (NER). | Última estable |
+| spaCy / Transformers (BERT/DistilBERT) | Opcional (v1.1): no se usa; el NLP corre con scikit-learn + regex. | — |
 | Web Speech API / Whisper | Herramientas multimodales para transcripción de voz (STT) y síntesis de voz (TTS). | Nativa / Última estable |
 
 - **Dependencias adicionales:** `joblib` (serialización de modelos `.pkl`/`.joblib`), `pydantic` (validación estricta de esquemas de entrada/salida en FastAPI), `python-multipart` (manejo opcional de archivos de audio para Whisper) y `lucide-react` (iconografía limpia de interfaz).
@@ -87,7 +87,7 @@ Se agrupan los documentos SDD dentro de `docs/` para mantener limpia la raíz de
 
 - **Responsabilidad:** Analizar el mensaje en español del usuario para identificar su intención de viaje y extraer variables clave.
 - **Entradas:** Texto del usuario (escrito o transcrito desde voz) y diccionario de contexto acumulado de la sesión.
-- **Procesamiento:** Limpieza de texto, clasificación mediante TF-IDF + Regresión Logística/SVM o DistilBERT (Intención A: Exploración, Intención B: Búsqueda específica, Intención C: Plan cerrado/Hospedaje), extracción NER con spaCy (destino, presupuesto, días, acompañantes, estilo) y verificación de datos faltantes.
+- **Procesamiento:** Limpieza de texto, clasificación mediante TF-IDF + Regresión Logística/SVM o DistilBERT (Intención A: Exploración, Intención B: Búsqueda específica, Intención C: Plan cerrado/Hospedaje), extracción NER con gazetteer del catálogo + expresiones regulares (destino, presupuesto, días, acompañantes, estilo) y verificación de datos faltantes.
 - **Salidas:** Diccionario estructurado con la intención predicha, entidades extraídas y bandera/lista de variables faltantes para formular 1 o 2 preguntas aclaratorias.
 - **Requisitos relacionados:** RF-01, RF-02
 
@@ -128,8 +128,8 @@ Se agrupan los documentos SDD dentro de `docs/` para mantener limpia la raíz de
 | Dato | Tipo | Origen | Destino |
 |---|---|---|---|
 | Mensaje y contexto de sesión | JSON (`str`, `dict`, `list`) | Frontend React (Usuario) | Backend FastAPI / `nlp_engine.py` |
-| Catálogo de destinos turísticos | CSV (`str`, `float`, `list[str]`) | Datasets abiertos (Kaggle) curados | `recommender.py` (`data/processed/destinos.csv`) |
-| Catálogo y reseñas de hoteles | CSV (`str`, `float`, `int`) | Datasets abiertos (TripAdvisor/Booking) | `hotel_ranker.py` (`data/processed/hoteles_resenas.csv`) |
+| Catálogo de destinos turísticos | CSV (`str`, `float`, `list[str]`) | Datasets abiertos (Kaggle) curados | `recommender.py` (`data/processed/destinos_colombia.csv`) |
+| Catálogo y reseñas de hoteles | CSV (`str`, `float`, `int`) | Datasets abiertos (TripAdvisor/Booking) | `hotel_ranker.py` (`data/processed/hoteles_colombia.csv`) |
 | Modelos entrenados serializados | Binario `.joblib` / `.pkl` | `notebooks/entrenamiento_modelos.ipynb` | Memoria de FastAPI al arrancar (`models/`) |
 
 - **Persistencia:** Archivos estructurados CSV en `data/processed/` para los datos turísticos, archivos binarios `.joblib`/`.pkl` en `models/` para los artefactos ML y `LocalStorage` en el navegador para el historial temporal de conversaciones.
@@ -193,7 +193,7 @@ Se agrupan los documentos SDD dentro de `docs/` para mantener limpia la raíz de
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
 | Datasets turísticos incompletos o con precios heterogéneos | Alto | Acotar el alcance geográfico inicial a Colombia y destinos principales, normalizando manualmente rangos de costo diario y etiquetas en un catálogo base de 100-300 registros. |
-| Imprecisión en extracción NER de montos o fallos de voz por ruido ambiental | Medio | Combinar reglas/expresiones regulares con spaCy para extraer cifras y días, implementar el flujo de 1-2 preguntas aclaratorias y permitir editar el texto transcrito antes de enviarlo. |
+| Imprecisión en extracción NER de montos o fallos de voz por ruido ambiental | Medio | Combinar reglas/expresiones regulares con el gazetteer de destinos para extraer cifras y días, implementar el flujo de 1-2 preguntas aclaratorias y permitir editar el texto transcrito antes de enviarlo. |
 
 ## 14. Control de versiones
 
@@ -216,6 +216,8 @@ Se agrupan los documentos SDD dentro de `docs/` para mantener limpia la raíz de
 | Fecha | Decisión | Justificación | Responsable |
 |---|---|---|---|
 | 2026-11-30 | Separar entrenamiento en notebooks e inferencia online con modelos `.joblib` en FastAPI | Garantiza tiempos de respuesta rápidos en el chat sin bloquear el servidor reentrenando modelos en tiempo real. | Santiago Pérez Calle y Emanuel Ocampo Tobón |
+| 2026-12-01 | NLP con TF-IDF + Regresión Logística y NER por gazetteer + regex (sin spaCy) | Modelos livianos y explicables; ver `.claude/decisiones/001-nlp-sin-spacy.md`. | Santiago Pérez Calle |
+| 2026-12-01 | Datasets 100% Colombia en COP: 100 destinos reales y 201 hoteles con precios y reseñas sintéticas de demostración | No hay un dataset abierto colombiano con precios en COP; el script `build_datasets.py` es reproducible. | Santiago Pérez Calle |
 | 2026-11-30 | Utilizar Web Speech API en el navegador como entrada/salida de voz principal con soporte opcional de Whisper | Permite interacción multimodal gratuita y de baja latencia sin depender obligatoriamente de APIs externas de pago. | Emanuel Ocampo Tobón y Santiago Pérez Calle |
 
 ## 17. Resultado esperado
