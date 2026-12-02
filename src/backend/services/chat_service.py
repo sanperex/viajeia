@@ -13,6 +13,8 @@ Si faltan datos se responden 1 o 2 preguntas cortas sin tarjetas (RN-02).
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import Any
 
 import pandas as pd
@@ -20,6 +22,21 @@ import pandas as pd
 from src.ml_core.hotel_ranker import HotelRanker
 from src.ml_core.nlp_engine import NLPEngine
 from src.ml_core.recommender import HybridRecommender, format_cop
+
+# Lugares fuera de Colombia que la gente pide seguido (RN: solo turismo nacional).
+FOREIGN_PLACES = [
+    "paris", "francia", "europa", "españa", "espana", "madrid", "barcelona", "italia", "roma",
+    "londres", "miami", "nueva york", "new york", "estados unidos", "orlando", "cancun", "mexico",
+    "peru", "machu picchu", "cusco", "ecuador", "galapagos", "brasil", "rio de janeiro", "argentina",
+    "buenos aires", "chile", "punta cana", "republica dominicana", "aruba", "curazao", "panama",
+    "japon", "tokio", "dubai", "venezuela", "costa rica", "cuba", "disney",
+]
+
+
+def _normalize(text: str) -> str:
+    """Minúsculas y sin tildes para comparar palabras."""
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in text if not unicodedata.combining(c))
 
 
 class ChatService:
@@ -40,8 +57,12 @@ class ChatService:
         ctx["turnos"] = int(ctx.get("turnos") or 0) + 1
         intent = analysis["intent"]
         clean_message = self.nlp.extractor.strip_locations(message)
+        shortcut = self._shortcut_reply(message, analysis["entities"])
 
-        if intent == "INTENCION_C":
+        if shortcut:
+            reply, cards, suggestions = shortcut
+            analysis["needs_clarification"], analysis["clarification_questions"] = False, []
+        elif intent == "INTENCION_C":
             reply, cards, suggestions = self._handle_hotels(analysis, ctx, clean_message)
         elif intent == "INTENCION_B":
             reply, cards, suggestions = self._handle_specific(analysis, ctx)
@@ -56,6 +77,29 @@ class ChatService:
         }
 
     # ------------------------------------------------------------------
+    @staticmethod
+    def _shortcut_reply(message: str, entities: dict[str, Any]) -> tuple[str, list, list[str]] | None:
+        """Respuestas fijas para saludos, agradecimientos y destinos fuera de Colombia."""
+        text = _normalize(message)
+        has_data = any(entities.get(k) for k in ("presupuesto_cop", "dias", "noches", "destino",
+                                                  "departamento", "region", "estilos"))
+        starters = ["Tengo $1.000.000 para 4 días de playa", "Un fin de semana frío en Boyacá",
+                    "Hoteles en Cartagena con $1.200.000"]
+        foreign = next((place for place in FOREIGN_PLACES if re.search(rf"\b{place}\b", text)), None)
+        if foreign and not entities.get("destino") and not entities.get("departamento"):
+            return (f"Solo recomiendo destinos dentro de Colombia, así que no puedo ayudarte con "
+                    f"{foreign.title()}. Si quieres, te busco algo parecido aquí: playa, montaña, "
+                    f"ciudad o naturaleza.", [], starters)
+        if has_data or len(text.split()) > 6:
+            return None
+        if re.search(r"\b(gracias|muchas gracias|chao|adios|hasta luego|bye)\b", text):
+            return ("¡Con gusto! Cuando quieras planear otro viaje por Colombia, aquí estoy. 🇨🇴", [], starters)
+        if re.search(r"\b(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|que tal|saludos)\b", text):
+            return ("¡Hola! Soy ViajaIA. Cuéntame tu presupuesto en pesos, cuántos días tienes y qué te "
+                    "gusta (playa, montaña, cultura…) y te recomiendo destinos y hoteles en Colombia.",
+                    [], starters)
+        return None
+
     @staticmethod
     def _profile_summary(ctx: dict[str, Any]) -> str:
         """Frase corta con lo que el asistente ya entendió del viaje."""

@@ -242,3 +242,21 @@ def test_destinos_catalog(client):
     data = client.get("/api/destinos", params={"region": "Caribe", "max_costo_diario": 250_000}).json()
     assert data and all(d["region"] == "Caribe" and d["costo_diario_cop"] <= 250_000 for d in data)
     assert len(client.get("/api/destinos").json()) == 100
+
+
+@pytest.mark.parametrize("message", ["hola", "Buenas tardes", "muchas gracias"])
+def test_chat_small_talk_does_not_ask_budget(client, message):
+    data = client.post("/api/chat", json={"message": message}).json()
+    assert data["cards"] == [] and data["suggestions"]
+    assert "presupuesto aproximado" not in data["reply"]
+
+
+@pytest.mark.parametrize("message", ["quiero ir a Paris con 5 millones", "un plan a Cancún de 5 días"])
+def test_chat_foreign_destination_is_rejected(client, message):
+    data = client.post("/api/chat", json={"message": message}).json()
+    assert data["cards"] == [] and "Colombia" in data["reply"]
+
+
+def test_chat_greeting_with_data_still_recommends(client):
+    data = client.post("/api/chat", json={"message": "hola, tengo 2 millones para 5 días de playa"}).json()
+    assert data["cards"]

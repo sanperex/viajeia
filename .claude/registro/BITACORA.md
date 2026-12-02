@@ -14,3 +14,13 @@
 - Probar dictado por voz con micrófono real en Chrome/Edge (CP-04).
 - T09 entrega final (demo y evidencias).
 - Opcional: reemplazar datos sintéticos de hoteles por datos reales si aparece una fuente abierta.
+
+## 2026-12-02
+**Qué se hizo:** revisión punta a punta (backend + frontend en navegador). Flujos A, B y aclaración OK. Build de producción OK.
+- Arreglo: "hola"/"gracias" ya no piden presupuesto; responden saludo con chips.
+- Arreglo: destinos fuera de Colombia (París, Cancún, Miami…) se rechazan con mensaje claro.
+- 6 pruebas nuevas → 99 pasan.
+
+**Archivos tocados:** `src/backend/services/chat_service.py` (`_shortcut_reply`, `FOREIGN_PLACES`), `tests/test_ml_and_api.py`, `.claude/CLAUDE.md`.
+
+**Qué falta:** probar dictado con micrófono real (T05) y entrega final (T09).

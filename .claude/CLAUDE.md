@@ -15,6 +15,6 @@
 - `src/backend/services/chat_service.py` orquesta por intención A/B/C.
 - `src/frontend/src/App.jsx` chat, historial en LocalStorage, voz y manos libres.
 
-**Estado (2026-12-01):** funcional. 93 pruebas pasan. Falta probar el dictado con micrófono real (T05) y la entrega final (T09).
+**Estado (2026-12-02):** funcional. 99 pruebas pasan. Saludos y destinos fuera de Colombia se responden aparte. Falta probar el dictado con micrófono real (T05) y la entrega final (T09).
 
 Docs rectores: `docs/`. Bitácora: `.claude/registro/BITACORA.md`. Decisiones: `.claude/decisiones/`.

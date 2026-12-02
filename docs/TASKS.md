@@ -121,7 +121,7 @@ Actividades:
 - [x] Repetir las pruebas afectadas.
 Criterio de finalización:
 Cumplimiento del 100% de los requisitos obligatorios y cero errores críticos abiertos en el flujo principal y restricción de presupuesto.
-Evidencia: `python -m pytest -q` → 93 pruebas aprobadas (CP-01, CP-02, CP-03 y RN-01). CP-04 (voz) requiere prueba manual.
+Evidencia: `python -m pytest -q` → 99 pruebas aprobadas (CP-01, CP-02, CP-03 y RN-01). CP-04 (voz) requiere prueba manual.
 Responsable: Emanuel Ocampo Tobón y Santiago Pérez Calle
 Estado: Completada
 
@@ -162,7 +162,7 @@ Estado: Pendiente
 | T04 | Recomendador híbrido y ranker de hoteles | Emanuel Ocampo Tobón | Completada | Pruebas RN-01 |
 | T05 | API REST e interfaz multimodal | Ambos | En revisión | Falta prueba manual de voz |
 | T06 | Flujo conversacional completo | Ambos | Completada | Pruebas multi-turno |
-| T07 | Pruebas funcionales | Ambos | Completada | 93 pruebas aprobadas |
+| T07 | Pruebas funcionales | Ambos | Completada | 99 pruebas aprobadas |
 | T08 | Documentación | Ambos | Completada | `README.md` |
 
 11. Checklist final del proyecto
@@ -178,6 +178,6 @@ Estado: Pendiente
 12. Resultado final
 Estado del proyecto: Funcional (pendiente prueba manual de voz y entrega final T09)
 Funcionalidades completadas: 4 de 4 (NLP, Recomendador híbrido, Ranking de hoteles, Interfaz multimodal conectada)
-Pruebas realizadas: 93 automáticas (pytest) + pruebas en navegador (flujo A → C, modo claro/oscuro, móvil, backend apagado)
+Pruebas realizadas: 99 automáticas (pytest) + pruebas en navegador (flujo A → C, modo claro/oscuro, móvil, backend apagado)
 Errores pendientes: 0 críticos
 Observaciones: Precios, puntajes y reseñas de hoteles son datos sintéticos de demostración; los nombres de destinos y hoteles son reales.
